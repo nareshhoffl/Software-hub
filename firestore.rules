@@ -1,0 +1,145 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'kotagirinaresh2026@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'slug', 'description', 'sortOrder', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$')
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSoftware(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'slug', 'developer', 'categoryId', 'version',
+          'fileSize', 'published', 'featured', 'downloadCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'slug', 'developer', 'categoryId', 'version',
+          'fileSize', 'osList', 'summary', 'description', 'downloadUrl',
+          'officialWebsite', 'published', 'featured', 'downloadCount',
+          'uploadedAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.developer is string && data.developer.size() >= 1 && data.developer.size() <= 100
+        && isValidId(data.categoryId)
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 40
+        && data.fileSize is string && data.fileSize.size() >= 1 && data.fileSize.size() <= 40
+        && (!('osList' in data) || (data.osList is list && data.osList.size() <= 10 && (data.osList.size() == 0 || data.osList[0] is string)))
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 300))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 5000))
+        && (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 1000))
+        && (!('officialWebsite' in data) || (data.officialWebsite is string && data.officialWebsite.size() <= 500))
+        && data.published is bool
+        && data.featured is bool
+        && data.downloadCount is number && data.downloadCount >= 0
+        && (!('uploadedAt' in data) || (data.uploadedAt is string && data.uploadedAt.size() <= 40))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['siteName', 'updatedAt'])
+        && data.keys().hasOnly([
+          'siteName', 'tagline', 'logoUrl', 'heroHeadline', 'heroSubtitle',
+          'aboutContent', 'contactEmail', 'contactContent', 'privacyContent',
+          'termsContent', 'updatedAt'
+        ])
+        && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 200))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500))
+        && (!('heroHeadline' in data) || (data.heroHeadline is string && data.heroHeadline.size() <= 160))
+        && (!('heroSubtitle' in data) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 400))
+        && (!('aboutContent' in data) || (data.aboutContent is string && data.aboutContent.size() <= 8000))
+        && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 200))
+        && (!('contactContent' in data) || (data.contactContent is string && data.contactContent.size() <= 4000))
+        && (!('privacyContent' in data) || (data.privacyContent is string && data.privacyContent.size() <= 10000))
+        && (!('termsContent' in data) || (data.termsContent is string && data.termsContent.size() <= 10000))
+        && data.updatedAt == request.time;
+    }
+
+    // Categories: public read, admin write
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == categoryId;
+      allow update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'sortOrder', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Software catalog: published items publicly readable, admin full control
+    match /software/{softwareId} {
+      allow get: if isValidId(softwareId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin() && isValidId(softwareId) && isValidSoftware(incoming()) && incoming().id == softwareId;
+      allow update: if isAdmin() && isValidId(softwareId) && isValidSoftware(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'slug', 'developer', 'categoryId', 'version', 'fileSize',
+          'osList', 'summary', 'description', 'downloadUrl', 'officialWebsite',
+          'published', 'featured', 'downloadCount', 'uploadedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(softwareId);
+    }
+
+    // Website settings: public read, admin write
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(settingId) && isValidSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteName', 'tagline', 'logoUrl', 'heroHeadline', 'heroSubtitle',
+          'aboutContent', 'contactEmail', 'contactContent', 'privacyContent',
+          'termsContent', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Admin registry: immutable from clients
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

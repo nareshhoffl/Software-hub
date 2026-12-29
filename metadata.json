@@ -1,0 +1,6 @@
+{
+  "name": "Software Hub",
+  "description": "Discover, compare, and download verified software for Windows, Android, design, security, and development with a full admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

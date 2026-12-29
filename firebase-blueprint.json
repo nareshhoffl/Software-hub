@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "Category": {
+      "title": "Category",
+      "description": "Software catalog category classification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 300 },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "sortOrder", "updatedAt"]
+    },
+    "Software": {
+      "title": "Software",
+      "description": "Published or draft software catalog item with download metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "developer": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fileSize": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "osList": { "type": "array", "description": "Supported operating systems (max 10)." },
+        "summary": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "officialWebsite": { "type": "string", "maxLength": 500 },
+        "published": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "downloadCount": { "type": "number" },
+        "uploadedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "developer", "categoryId", "version", "fileSize", "published", "featured", "downloadCount", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public website branding, hero copy, and legal pages configuration.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "heroHeadline": { "type": "string", "maxLength": 160 },
+        "heroSubtitle": { "type": "string", "maxLength": 400 },
+        "aboutContent": { "type": "string", "maxLength": 8000 },
+        "contactEmail": { "type": "string", "maxLength": 200 },
+        "contactContent": { "type": "string", "maxLength": 4000 },
+        "privacyContent": { "type": "string", "maxLength": 10000 },
+        "termsContent": { "type": "string", "maxLength": 10000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable software categories managed by admins."
+    },
+    "/software/{softwareId}": {
+      "schema": { "$ref": "#/entities/Software" },
+      "description": "Software catalog items; published items are publicly readable, drafts and writes require admin privileges."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Website branding and legal page settings; publicly readable, admin writable."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Immutable admin allowlist entries keyed by verified Firebase UID."
+    }
+  }
+}
